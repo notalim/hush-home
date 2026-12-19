@@ -75,7 +75,7 @@ function nameOf(key) {
 }
 
 function paintNames() {
-  document.querySelectorAll('.person').forEach((el) => {
+  document.querySelectorAll('.person[data-profile]').forEach((el) => {
     el.querySelector('.person-name').textContent = nameOf(el.dataset.profile);
   });
   if (state.profile) {
@@ -224,7 +224,7 @@ function choose(key) {
   setFocus(document.querySelector('.app'));
 }
 
-document.querySelectorAll('.person').forEach((el) => {
+document.querySelectorAll('.person[data-profile]').forEach((el) => {
   paintAvatar(el.querySelector('.avatar'), el.dataset.profile);
   el.addEventListener('click', () => {
     stopCountdown();
@@ -232,6 +232,23 @@ document.querySelectorAll('.person').forEach((el) => {
   });
 });
 document.getElementById('me').addEventListener('click', showWho);
+
+// the ps5 sits next to the people, so the tv goes to it in one press without picking a profile
+(function addWhoPS5() {
+  const el = document.createElement('button');
+  el.className = 'person who-ps5 focusable';
+  el.id = 'who-ps5';
+  el.innerHTML = `
+    <span class="avatar lift ps5-icon">${ICONS.gamepad}<span class="ps5-word">PS5</span></span>
+    <span class="person-name">PlayStation</span>
+    <span class="who-ps5-state" id="who-ps5-state"></span>`;
+  el.addEventListener('click', () => {
+    stopCountdown();
+    pressed(el);
+    playPS5();
+  });
+  document.querySelector('.who-row').appendChild(el);
+})();
 
 // MARK: home
 
@@ -330,12 +347,23 @@ function returning() {
   return true;
 }
 
+function ps5Word(mac) {
+  return mac ? { on: 'on', rest: 'asleep', off: 'off' }[mac.ps5] || '' : 'mac offline';
+}
+
+function paintWhoPS5() {
+  const tile = document.getElementById('who-ps5');
+  if (!tile) return;
+  document.getElementById('who-ps5-state').textContent = ps5Word(state.mac);
+  tile.classList.toggle('unavailable', !state.mac);
+}
+
 function renderCards() {
   const mac = state.mac;
   const badge = document.getElementById('ps5-badge');
   if (badge) {
     // switching the tv needs the mac; without it the tile can't do anything
-    badge.textContent = mac ? { on: 'on', rest: 'asleep', off: 'off' }[mac.ps5] || '' : 'mac offline';
+    badge.textContent = ps5Word(mac);
     document.getElementById('ps5').classList.toggle('unavailable', !mac);
   }
 
@@ -440,7 +468,9 @@ function launchElsewhere(app) {
 
 function playPS5() {
   if (!state.mac) return toast('The Mac is offline, so Hush can’t switch inputs');
-  toast(state.mac.ps5 === 'on' ? 'Switching to PS5' : 'Waking the PS5');
+  // hush can't wake the ps5 (that needs remote play pairing); its controller does
+  toast(state.mac.ps5 === 'on' ? 'Switching to PS5' : 'Switching to PS5 · press PS on the controller to wake it');
+  report(`ps5 tile: ps5=${state.mac.ps5}`);
   post('/api/ps5');
 }
 
@@ -503,6 +533,7 @@ async function pollMac() {
   } catch (e) {
     state.mac = null;
   }
+  paintWhoPS5();
   if (!document.getElementById('home').hidden) renderCards();
 }
 

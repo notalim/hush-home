@@ -147,6 +147,43 @@ button {
   color: var(--text);
 }
 
+/* the ps5 next to the people: the same circle, set a little apart since it isn't a person */
+.who-ps5 {
+  position: relative;
+  margin-left: 40px;
+}
+
+.who-ps5 .avatar {
+  position: relative;
+}
+
+.who-ps5 .ps5-icon svg {
+  width: 120px;
+  height: 120px;
+  margin-top: -14px;
+}
+
+.who-ps5 .ps5-word {
+  left: 0;
+  right: 0;
+  bottom: 34px;
+  text-align: center;
+  font-size: 26px;
+}
+
+.who-ps5-state {
+  position: absolute;
+  top: 100%;
+  margin-top: 8px;
+  font-size: 22px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.who-ps5.unavailable .avatar {
+  opacity: 0.45;
+}
+
 .who-hint {
   font-size: 26px;
   color: var(--muted);
