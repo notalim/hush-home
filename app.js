@@ -300,9 +300,10 @@ function renderHome() {
   });
   apps.appendChild(exit);
 
-  // a sixth tile no longer fits at full size, a seventh needs smaller still
+  // a sixth tile no longer fits at full size, a seventh needs smaller still, an eighth smaller again
   apps.classList.toggle('dense', apps.children.length > 5);
   apps.classList.toggle('denser', apps.children.length > 6);
+  apps.classList.toggle('densest', apps.children.length > 7);
   renderCards();
   tickClock();
 }
