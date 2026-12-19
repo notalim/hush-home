@@ -275,6 +275,16 @@ main {
   border-radius: 52px;
 }
 
+.apps.denser {
+  gap: 32px;
+}
+
+.apps.denser .app-icon {
+  width: 200px;
+  height: 200px;
+  border-radius: 46px;
+}
+
 .app {
   display: flex;
   flex-direction: column;
@@ -333,6 +343,26 @@ main {
   font-weight: 700;
   letter-spacing: 1.5px;
   color: rgba(255, 255, 255, 0.9);
+}
+
+/* exit: the quiet last tile */
+.exit-icon {
+  display: grid;
+  place-items: center;
+}
+
+.exit-icon svg {
+  width: 96px;
+  height: 96px;
+  stroke: var(--muted);
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app-exit.focused .exit-icon svg {
+  stroke: var(--text);
 }
 
 .app.unavailable .app-icon {

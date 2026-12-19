@@ -99,6 +99,7 @@ function paintAvatar(el, key) {
 const ICONS = {
   gamepad: '<svg viewBox="0 0 24 24"><path d="M6 9h4M8 7v4M15 10h.01M18 8h.01"/><path d="M7.5 4.5h9A5.5 5.5 0 0 1 22 10v4.5a3 3 0 0 1-5.3 1.9L15 14H9l-1.7 2.4A3 3 0 0 1 2 14.5V10a5.5 5.5 0 0 1 5.5-5.5z"/></svg>',
   shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  exit: '<svg viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/></svg>',
 };
 
 const state = { profile: null, mac: null, focus: null, countdown: null };
@@ -159,6 +160,7 @@ function move(dir) {
   if (best) setFocus(best);
 }
 
+// only arrows, ok and back are handled; every other key (home above all) is left to the tv
 addEventListener('keydown', (e) => {
   stopCountdown();
   const dir = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' }[e.keyCode];
@@ -169,9 +171,10 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     state.focus?.click();
   } else if (e.keyCode === 10009 || e.keyCode === 27) {
-    // tv back button: stay home instead of dropping to tizenbrew
+    // tv back button: home goes up to who's watching; there, twice in a row leaves hush home
     e.preventDefault();
     if (!document.getElementById('home').hidden) showWho();
+    else askExit();
   }
 });
 
@@ -286,8 +289,20 @@ function renderHome() {
     apps.appendChild(el);
   }
   for (const tile of tiles) apps.appendChild(tileButton(tile));
-  // a sixth tile no longer fits at full size
+
+  const exit = document.createElement('button');
+  exit.className = 'app app-exit focusable';
+  exit.id = 'exit';
+  exit.innerHTML = `<span class="app-icon lift exit-icon">${ICONS.exit}</span><span class="app-name">Exit</span>`;
+  exit.addEventListener('click', () => {
+    pressed(exit);
+    exitHome('tile');
+  });
+  apps.appendChild(exit);
+
+  // a sixth tile no longer fits at full size, a seventh needs smaller still
   apps.classList.toggle('dense', apps.children.length > 5);
+  apps.classList.toggle('denser', apps.children.length > 6);
   renderCards();
   tickClock();
 }
@@ -519,6 +534,62 @@ function launchTizenBrewModule(type, name) {
     body: JSON.stringify({ moduleName: name, moduleType: type }),
   }).catch(() => {});
 }
+
+// MARK: leaving
+
+// tizenbrew hands module pages no tizen api (the tv logs tizen=false), and going back to
+// tizenbrew's own page makes it relaunch, which autolaunch sends straight back here.
+// so: the tv's app api when there is one, else the mac presses home, else close the window
+let exitArmed = null;
+let left = false;
+
+function askExit() {
+  if (exitArmed) return exitHome('back');
+  toast('Press Back again to exit');
+  // armed as long as the toast shows
+  exitArmed = setTimeout(() => {
+    exitArmed = null;
+  }, 2200);
+}
+
+function exitHome(how) {
+  clearTimeout(exitArmed);
+  exitArmed = null;
+  left = true;
+  report(`exit ${how}: tizen=${!!(window.tizen && tizen.application)} mac=${!!state.mac}`);
+  try {
+    if (window.tizen && tizen.application) {
+      tizen.application.getCurrentApplication().exit();
+      return;
+    }
+  } catch (e) {
+    report(`exit: tizen threw ${e.message}`);
+  }
+  toast('Leaving Hush Home');
+  // keepalive: the request still goes out if the window closes under it
+  if (state.mac) fetch(`${HUSH}/api/key/KEY_HOME`, { method: 'POST', keepalive: true }).catch(() => {});
+  // the tv may freeze a hidden app's timers and run them when it comes back; a late timer must not close it then
+  const at = Date.now();
+  const stillHere = (ms) => left && !document.hidden && Date.now() - at < ms;
+  setTimeout(() => {
+    if (!stillHere(1500)) return;
+    try {
+      window.close();
+    } catch (e) {}
+  }, 300);
+  setTimeout(() => {
+    if (!stillHere(5000)) return;
+    report('exit: still on screen');
+    toast('Press Home on the remote to leave');
+  }, 3000);
+}
+
+// back on screen after leaving (tizenbrew stayed in the background): start over at who's watching
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !left) return;
+  left = false;
+  showWho();
+});
 
 // MARK: the mac (optional: ps5, ad stats)
 
