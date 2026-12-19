@@ -228,6 +228,16 @@ main {
   gap: 56px;
 }
 
+.apps.dense {
+  gap: 44px;
+}
+
+.apps.dense .app-icon {
+  width: 232px;
+  height: 232px;
+  border-radius: 52px;
+}
+
 .app {
   display: flex;
   flex-direction: column;

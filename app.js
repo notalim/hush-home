@@ -1,9 +1,11 @@
 // hush home: runs inside tizenbrew on the tv (served from 127.0.0.1:8081).
-// for previews on the mac, pass ?tv=<tv ip> to aim app launches at the real tv.
+// for previews on the mac, pass ?tv=<tv ip> to aim app launches at the real tv,
+// and ?mac=<host> or ?mac=<host:port> to reach hush somewhere else.
 
 const params = new URLSearchParams(location.search);
 const TV = params.get('tv') || '127.0.0.1';
-const HUSH = `http://${params.get('mac') || '192.168.1.236'}:8787`;
+const MAC = params.get('mac') || '192.168.1.236';
+const HUSH = `http://${MAC.includes(':') ? MAC : `${MAC}:8787`}`;
 const IN_TIZENBREW = location.port === '8081';
 
 const APPS = [
@@ -58,6 +60,14 @@ try {
   names = JSON.parse(storage('hush.names') || '{}');
 } catch (e) {
   names = {};
+}
+
+// extra tiles the mac offers: pages hush serves itself. the last list is kept so the row doesn't jump
+let tiles = [];
+try {
+  tiles = JSON.parse(storage('hush.tiles') || '[]');
+} catch (e) {
+  tiles = [];
 }
 
 function nameOf(key) {
@@ -258,8 +268,66 @@ function renderHome() {
     });
     apps.appendChild(el);
   }
+  for (const tile of tiles) apps.appendChild(tileButton(tile));
+  // a sixth tile no longer fits at full size
+  apps.classList.toggle('dense', apps.children.length > 5);
   renderCards();
   tickClock();
+}
+
+function tileButton(tile) {
+  const el = document.createElement('button');
+  el.className = 'app focusable';
+  el.dataset.tile = tile.key;
+  el.innerHTML = '<span class="app-icon lift"><span class="fallback"></span><img alt=""></span><span class="app-name"></span>';
+  el.querySelector('.fallback').textContent = tile.name;
+  el.querySelector('.app-name').textContent = tile.name;
+  const img = el.querySelector('img');
+  img.onload = () => el.querySelector('.fallback')?.remove();
+  img.onerror = () => img.remove();
+  img.src = HUSH + tile.icon;
+  el.addEventListener('click', () => {
+    pressed(el);
+    openTile(tile);
+  });
+  return el;
+}
+
+// the page lives on the mac; it comes back here through `back`, which skips who's watching
+function openTile(tile) {
+  if (!state.mac) return toast(`The Mac is offline, so ${tile.name} can’t open`);
+  const back = `${location.href.split('#')[0]}#return=${state.profile}&tile=${encodeURIComponent(tile.key)}`;
+  const query = new URLSearchParams({ profile: state.profile, theme: PROFILES[state.profile].theme, back });
+  report(`tile ${tile.key}`);
+  location.href = `${HUSH}${tile.path}?${query}`;
+}
+
+async function loadTiles() {
+  try {
+    const res = await fetch(`${HUSH}/api/tiles`, { cache: 'no-store' });
+    // an older hush has no tiles: drop the kept ones
+    if (!res.ok && res.status !== 404) return;
+    const list = res.ok ? await res.json() : [];
+    if (!Array.isArray(list) || JSON.stringify(list) === JSON.stringify(tiles)) return;
+    tiles = list;
+    storage('hush.tiles', JSON.stringify(list));
+    if (document.getElementById('home').hidden) return;
+    const apps = document.getElementById('apps');
+    const at = [...apps.children].indexOf(state.focus);
+    renderHome();
+    if (at >= 0) setFocus(apps.children[Math.min(at, apps.children.length - 1)]);
+  } catch (e) {}
+}
+
+// back from a page the mac serves: straight home as the same person, on the tile that opened it
+function returning() {
+  const match = /^#return=(p[12])(?:&tile=([\w-]+))?/.exec(location.hash);
+  if (!match) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  choose(match[1]);
+  const tile = match[2] && document.querySelector(`[data-tile="${match[2]}"]`);
+  if (tile) setFocus(tile);
+  return true;
 }
 
 function renderCards() {
@@ -448,8 +516,9 @@ async function loadNames() {
 }
 
 paintNames();
-showWho();
+if (!returning()) showWho();
 report(`boot origin=${location.origin} tizen=${!!window.tizen} appApi=${!!(window.tizen && tizen.application)} ua=${navigator.userAgent}`);
 loadNames();
+loadTiles();
 pollMac();
 setInterval(pollMac, 15000);
