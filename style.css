@@ -513,3 +513,237 @@ main {
     animation: none !important;
   }
 }
+
+/* rows under the apps: continue watching, lists, recently viewed (cards from the mac). with rows the home
+   is a tall page: the top bar and apps scroll away as focus goes down, one row at a time */
+
+.home-track {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+#home.has-rows {
+  padding: 54px 120px;
+}
+
+#home.has-rows .clock {
+  font-size: 96px;
+  letter-spacing: -3.5px;
+}
+
+#home.has-rows .date {
+  margin-top: 8px;
+  font-size: 28px;
+}
+
+#home.has-rows main {
+  margin: 36px 0 0;
+}
+
+#home.has-rows .greeting {
+  margin-bottom: 28px;
+}
+
+#home.has-rows .apps,
+#home.has-rows .apps.dense,
+#home.has-rows .apps.denser,
+#home.has-rows .apps.densest {
+  gap: 28px;
+}
+
+#home.has-rows .app-icon,
+#home.has-rows .apps .app-icon {
+  width: 184px;
+  height: 184px;
+  border-radius: 42px;
+}
+
+#home.has-rows .app {
+  gap: 18px;
+}
+
+#home.has-rows .app-name {
+  font-size: 24px;
+}
+
+#home.has-rows .ps5-icon svg,
+#home.has-rows .exit-icon svg {
+  width: 92px;
+  height: 92px;
+  margin-top: -10px;
+}
+
+#home.has-rows .ps5-word {
+  left: 22px;
+  bottom: 16px;
+  font-size: 24px;
+}
+
+#home.has-rows .cards,
+#home.has-rows .bottom {
+  display: none;
+}
+
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.status-line {
+  font-size: 24px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows {
+  margin-top: 56px;
+}
+
+/* without rows (an older hush, or nothing watched yet) home looks as it always did */
+#home:not(.has-rows) .rows {
+  display: none;
+}
+
+.shelf + .shelf {
+  margin-top: 40px;
+}
+
+.shelf h3 {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+/* the row slides inside a window as wide as the screen; posters past the margins peek in */
+.shelf-view {
+  margin: -18px -120px;
+  padding: 18px 120px;
+  overflow: hidden;
+}
+
+.shelf-track {
+  position: relative;
+  display: flex;
+  gap: 28px;
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.row-card {
+  flex: none;
+  width: 216px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.row-card .poster {
+  position: relative;
+  width: 216px;
+  height: 324px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--card) center / cover no-repeat;
+  outline: 5px solid transparent;
+  outline-offset: 6px;
+  transition: transform 150ms ease-out;
+}
+
+.row-card .initial {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 64px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.row-card .poster.loaded .initial {
+  display: none;
+}
+
+.card-name {
+  margin-top: 16px;
+  width: 100%;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-sub {
+  margin-top: 6px;
+  width: 100%;
+  font-size: 22px;
+  color: var(--muted);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-card.focused .poster {
+  transform: scale(1.06);
+  outline-color: var(--ring);
+}
+
+.row-card.focused .card-name {
+  color: var(--text);
+}
+
+.row-card.pressed .poster {
+  transform: scale(0.97);
+}
+
+.row-card .bar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.row-card .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.row-card .tick {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+}
+
+.row-card .tick svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--bg0);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

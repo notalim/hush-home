@@ -24,22 +24,28 @@
     </section>
 
     <section id="home" class="screen" hidden>
-      <header class="top">
-        <div>
-          <div class="clock" id="clock">9:41</div>
-          <div class="date" id="date"></div>
-        </div>
-        <button class="me focusable" id="me" data-row="0">
-          <span class="me-avatar" id="me-avatar"></span>
-          <span class="me-name" id="me-name"></span>
-        </button>
-      </header>
+      <div class="home-track" id="track">
+        <header class="top">
+          <div>
+            <div class="clock" id="clock">9:41</div>
+            <div class="date" id="date"></div>
+          </div>
+          <div class="top-right">
+            <span class="status-line" id="status-line"></span>
+            <button class="me focusable" id="me" data-row="0">
+              <span class="me-avatar" id="me-avatar"></span>
+              <span class="me-name" id="me-name"></span>
+            </button>
+          </div>
+        </header>
 
-      <main>
-        <h2 class="greeting" id="greeting">Good evening</h2>
-        <div class="apps" id="apps"></div>
-        <div class="cards" id="cards"></div>
-      </main>
+        <main>
+          <h2 class="greeting" id="greeting">Good evening</h2>
+          <div class="apps" id="apps"></div>
+          <div class="cards" id="cards"></div>
+          <div class="rows" id="rows"></div>
+        </main>
+      </div>
 
       <footer class="bottom">
         <span class="mark">hush</span>

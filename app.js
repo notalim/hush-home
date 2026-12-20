@@ -102,7 +102,7 @@ const ICONS = {
   exit: '<svg viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4"/><path d="M5 12h10"/></svg>',
 };
 
-const state = { profile: null, mac: null, focus: null, countdown: null };
+const state = { profile: null, mac: null, focus: null, countdown: null, rows: [], y: 0 };
 
 // stage scaling for non-1080p previews; the tv is 1920x1080 already
 function fit() {
@@ -133,10 +133,12 @@ function setFocus(el) {
   state.focus?.classList.remove('focused');
   state.focus = el;
   el.classList.add('focused');
+  follow(el);
 }
 
 // nearest element in the pressed direction, favouring ones lined up with the current focus
 function move(dir) {
+  if (state.focus?.classList.contains('row-card') && cardMove(dir)) return;
   const from = state.focus?.getBoundingClientRect();
   if (!from) return setFocus(focusables()[0]);
   const fx = from.left + from.width / 2;
@@ -150,6 +152,8 @@ function move(dir) {
     const dy = r.top + r.height / 2 - fy;
     const along = { left: -dx, right: dx, up: -dy, down: dy }[dir];
     if (along <= 1) continue;
+    // left and right stay in the row
+    if ((dir === 'left' || dir === 'right') && (r.bottom < from.top || r.top > from.bottom)) continue;
     const across = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
     const score = along + across * 2.5;
     if (score < bestScore) {
@@ -173,7 +177,8 @@ addEventListener('keydown', (e) => {
   } else if (e.keyCode === 10009 || e.keyCode === 27) {
     // tv back button: home goes up to who's watching; there, twice in a row leaves hush home
     e.preventDefault();
-    if (!document.getElementById('home').hidden) showWho();
+    if (!document.getElementById('home').hidden && state.focus?.closest('.rows')) setFocus(document.querySelector('.app'));
+    else if (!document.getElementById('home').hidden) showWho();
     else askExit();
   }
 });
@@ -223,8 +228,14 @@ function choose(key) {
   paintAvatar(document.getElementById('me-avatar'), key);
   document.getElementById('who').hidden = true;
   document.getElementById('home').hidden = false;
+  try {
+    state.rows = JSON.parse(storage(`hush.rows.${key}`) || '[]');
+  } catch (e) {
+    state.rows = [];
+  }
   renderHome();
   setFocus(document.querySelector('.app'));
+  loadRows();
 }
 
 document.querySelectorAll('.person[data-profile]').forEach((el) => {
@@ -305,6 +316,7 @@ function renderHome() {
   apps.classList.toggle('denser', apps.children.length > 6);
   apps.classList.toggle('densest', apps.children.length > 7);
   renderCards();
+  renderRows();
   tickClock();
 }
 
@@ -354,13 +366,206 @@ async function loadTiles() {
 
 // back from a page the mac serves: straight home as the same person, on the tile that opened it
 function returning() {
-  const match = /^#return=(p[12])(?:&tile=([\w-]+))?/.exec(location.hash);
+  const match = /^#return=(p[12])(?:&tile=([\w-]+))?(?:&row=([\w-]+)&key=([\w:%-]+))?/.exec(location.hash);
   if (!match) return false;
   history.replaceState(null, '', location.pathname + location.search);
   choose(match[1]);
   const tile = match[2] && document.querySelector(`[data-tile="${match[2]}"]`);
   if (tile) setFocus(tile);
+  if (match[3]) {
+    state.returnTo = { row: match[3], key: decodeURIComponent(match[4]) };
+    focusCard(state.returnTo);
+  }
   return true;
+}
+
+// MARK: rows: continue watching, lists, recently viewed. the mac builds them (GET /api/rows) as plain cards,
+// so this repo knows nothing of what's behind them; a card opens a page hush serves, like a tile
+
+async function loadRows() {
+  const profile = state.profile;
+  try {
+    const res = await fetch(`${HUSH}/api/rows?profile=${profile}`, { cache: 'no-store' });
+    // an older hush has no rows
+    const rows = res.ok ? await res.json() : res.status === 404 ? [] : null;
+    if (!Array.isArray(rows) || profile !== state.profile) return;
+    storage(`hush.rows.${profile}`, JSON.stringify(rows));
+    if (JSON.stringify(rows) === JSON.stringify(state.rows)) return;
+    const at = state.focus?.closest('.rows') ? { row: state.focus.closest('.shelf').dataset.row, key: state.focus.dataset.key } : null;
+    state.rows = rows;
+    renderRows();
+    if (at) focusCard(at, true);
+    else if (state.returnTo) focusCard(state.returnTo);
+  } catch (e) {}
+}
+
+function renderRows() {
+  const box = document.getElementById('rows');
+  if (!box) return;
+  box.innerHTML = '';
+  document.getElementById('home').classList.toggle('has-rows', state.rows.length > 0);
+  for (const row of state.rows) {
+    if (!Array.isArray(row.items) || !row.items.length) continue;
+    const shelf = document.createElement('section');
+    shelf.className = 'shelf';
+    shelf.dataset.row = row.id;
+    const title = document.createElement('h3');
+    title.textContent = row.title;
+    shelf.appendChild(title);
+    const view = document.createElement('div');
+    view.className = 'shelf-view';
+    const track = document.createElement('div');
+    track.className = 'shelf-track';
+    track.dataset.x = '0';
+    for (const item of row.items) track.appendChild(rowCard(row, item));
+    view.appendChild(track);
+    shelf.appendChild(view);
+    box.appendChild(shelf);
+  }
+  renderCards();
+  lazyPosters();
+}
+
+function rowCard(row, item) {
+  const el = document.createElement('button');
+  el.className = 'row-card focusable';
+  el.dataset.key = item.key;
+  el.innerHTML = '<span class="poster lift"><span class="initial"></span></span><span class="card-name"></span><span class="card-sub"></span>';
+  const art = el.querySelector('.poster');
+  el.querySelector('.initial').textContent = (item.title || '?').trim().charAt(0);
+  // posters load as their row comes near; the first rows at once
+  if (item.image) art.dataset.image = item.image;
+  el.querySelector('.card-name').textContent = item.title;
+  el.querySelector('.card-sub').textContent = item.subtitle || '';
+  if (item.watched) {
+    const tick = document.createElement('span');
+    tick.className = 'tick';
+    tick.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    art.appendChild(tick);
+  } else if (item.progress > 0) {
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    const fill = document.createElement('i');
+    fill.style.width = `${Math.max(4, Math.round(Math.min(1, item.progress) * 100))}%`;
+    bar.appendChild(fill);
+    art.appendChild(bar);
+  }
+  el.addEventListener('click', () => {
+    pressed(el);
+    openCard(row, item);
+  });
+  return el;
+}
+
+// posters of the rows on screen and the next one load; the rest wait
+function lazyPosters() {
+  const shelves = [...document.querySelectorAll('#rows .shelf')];
+  const focusRow = shelves.indexOf(state.focus?.closest('.shelf'));
+  shelves.forEach((shelf, i) => {
+    if (i > Math.max(1, focusRow + 2)) return;
+    for (const art of shelf.querySelectorAll('.poster[data-image]')) {
+      const url = art.dataset.image;
+      delete art.dataset.image;
+      const img = new Image();
+      img.onload = () => {
+        art.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`;
+        art.classList.add('loaded');
+      };
+      img.src = url;
+    }
+  });
+}
+
+function focusCard(at, quiet) {
+  const shelf = document.querySelector(`#rows .shelf[data-row="${at.row}"]`);
+  if (!shelf) return;
+  const card = [...shelf.querySelectorAll('.row-card')].find((c) => c.dataset.key === at.key) || (quiet ? shelf.querySelector('.row-card') : null);
+  if (card) setFocus(card);
+}
+
+function openCard(row, item) {
+  if (!state.mac) return toast(`The Mac is offline, so ${item.title} can’t open`);
+  if (typeof item.path !== 'string' || !item.path.startsWith('/')) return;
+  const back = `${location.href.split('#')[0]}#return=${state.profile}&row=${encodeURIComponent(row.id)}&key=${encodeURIComponent(item.key)}`;
+  const query = new URLSearchParams({ profile: state.profile, theme: PROFILES[state.profile].theme, back });
+  report(`card ${row.id} ${item.key}`);
+  location.href = `${HUSH}${item.path}${item.path.includes('?') ? '&' : '?'}${query}`;
+}
+
+// along a row one card at a time; up and down to the card nearest on screen in the next row
+function cardMove(dir) {
+  const card = state.focus;
+  const shelf = card.closest('.shelf');
+  const cards = [...shelf.querySelectorAll('.row-card')];
+  const i = cards.indexOf(card);
+  if (dir === 'left') {
+    if (i > 0) setFocus(cards[i - 1]);
+    return true;
+  }
+  if (dir === 'right') {
+    if (i < cards.length - 1) setFocus(cards[i + 1]);
+    return true;
+  }
+  const shelves = [...document.querySelectorAll('#rows .shelf')];
+  const j = shelves.indexOf(shelf);
+  const target = shelves[dir === 'up' ? j - 1 : j + 1];
+  // above the first row: the app row, found the usual way
+  if (!target) return dir === 'down';
+  const x = screenX(card);
+  let best = null;
+  let bestGap = Infinity;
+  for (const other of target.querySelectorAll('.row-card')) {
+    const gap = Math.abs(screenX(other) - x);
+    if (gap < bestGap) {
+      bestGap = gap;
+      best = other;
+    }
+  }
+  if (best) setFocus(best);
+  return true;
+}
+
+// where a card sits on screen, from layout and its row's offset (never mid-animation rectangles)
+function screenX(card) {
+  const track = card.parentElement;
+  return card.offsetLeft - Number(track.dataset.x || 0);
+}
+
+// keeps the focused card on screen: its row slides sideways, the home slides up to the row
+const VIEW = 1680;
+function follow(el) {
+  const track = document.getElementById('track');
+  if (!track) return;
+  const shelf = el.closest('#rows .shelf');
+  if (!shelf) {
+    state.y = 0;
+    track.style.transform = '';
+    return;
+  }
+  const row = el.parentElement;
+  let x = Number(row.dataset.x || 0);
+  const left = el.offsetLeft;
+  const right = left + el.offsetWidth;
+  if (left - x < 0) x = left;
+  else if (right - x > VIEW) x = right - VIEW;
+  // the last cards never leave a gap at the end
+  x = Math.max(0, Math.min(x, Math.max(0, row.scrollWidth - VIEW)));
+  row.dataset.x = String(x);
+  row.style.transform = x ? `translateX(${-x}px)` : '';
+  // the focused row sits under the top margin, the first one shows the apps above it
+  const shelves = [...document.querySelectorAll('#rows .shelf')];
+  const first = shelves.indexOf(shelf) === 0;
+  const top = offsetIn(shelf, track);
+  const y = first ? Math.max(0, top + shelf.offsetHeight - 1080 + 96) : Math.max(0, top - 96);
+  state.y = Math.min(y, Math.max(0, track.scrollHeight - 1080 + 72));
+  track.style.transform = state.y ? `translateY(${-state.y}px)` : '';
+  lazyPosters();
+}
+
+function offsetIn(el, ancestor) {
+  let top = 0;
+  for (let n = el; n && n !== ancestor; n = n.offsetParent) top += n.offsetTop;
+  return top;
 }
 
 function ps5Word(mac) {
@@ -386,9 +591,16 @@ function renderCards() {
   const cards = document.getElementById('cards');
   const focusedKey = state.focus?.dataset.card;
   cards.innerHTML = '';
+  const line = document.getElementById('status-line');
+  if (line) line.textContent = '';
   if (!mac) return;
 
   const blocking = mac.protection ? `${mac.blocked.toLocaleString()} ads blocked today` : 'Ad blocking is off';
+  // with rows below the apps, the ad count is a quiet line up top instead of a card
+  if (state.rows.length && line) {
+    line.textContent = blocking;
+    return;
+  }
   addCard(cards, 'blocking', ICONS.shield, 'Hush', blocking, mac.protection, null);
 
   if (focusedKey) setFocus(cards.querySelector(`[data-card="${focusedKey}"]`));
@@ -422,6 +634,7 @@ function pressed(el) {
   el.classList.add('pressed');
   setTimeout(() => el.classList.remove('pressed'), 140);
 }
+
 
 let toastTimer = null;
 function toast(text) {
