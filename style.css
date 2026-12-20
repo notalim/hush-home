@@ -747,3 +747,285 @@ main {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* looks: classic is the look above (graphite, blush for the second person). the others each set one palette,
+   one type pairing, one icon and poster shape and one focus. fonts come from the mac (app.js adds them) */
+
+body[data-look="glass"] {
+  --bg0: #070a10;
+  --bg1: #1a2638;
+  --text: #f4f7fb;
+  --muted: #96a3b4;
+  --accent: #ffffff;
+  --ring: #ffffff;
+  --card: rgba(255, 255, 255, 0.09);
+  --card-edge: rgba(255, 255, 255, 0.18);
+  --card-focus: rgba(255, 255, 255, 0.2);
+  --font-display: inherit;
+  --r-icon: 46px;
+  --r-poster: 26px;
+  --lift: 1.08;
+  --ring-w: 4px;
+  --stage: radial-gradient(1200px 760px at 8% -14%, #2f5585 0%, transparent 60%),
+    radial-gradient(1000px 700px at 106% 114%, #1e5560 0%, transparent 58%), #060912;
+}
+
+body[data-look="cinema"] {
+  --bg0: #080706;
+  --bg1: #17130e;
+  --text: #f2ead9;
+  --muted: #9a907d;
+  --accent: #e2a64e;
+  --ring: #e2a64e;
+  --card: #15120e;
+  --card-edge: #2b241b;
+  --card-focus: #221c14;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --r-icon: 10px;
+  --r-poster: 6px;
+  --lift: 1.04;
+  --ring-w: 3px;
+  --stage: linear-gradient(180deg, #120f0b 0%, #080706 58%);
+}
+
+body[data-look="studio"] {
+  --bg0: #0e0f11;
+  --bg1: #0e0f11;
+  --text: #f5f5f1;
+  --muted: #9c9d99;
+  --accent: #ff5b29;
+  --ring: #ff5b29;
+  --card: #1a1b1e;
+  --card-edge: #2a2b2f;
+  --card-focus: #24252a;
+  --font-display: "Space Grotesk", inherit;
+  --r-icon: 4px;
+  --r-poster: 4px;
+  --lift: 1;
+  --ring-w: 6px;
+  --stage: #0e0f11;
+  font-family: "Space Grotesk", "SamsungOneUI", "Helvetica Neue", Arial, sans-serif;
+}
+
+body[data-look="dusk"] {
+  --bg0: #0a1411;
+  --bg1: #183229;
+  --text: #f3eee2;
+  --muted: #a3b4aa;
+  --accent: #f1b48b;
+  --ring: #f3eee2;
+  --card: #11221d;
+  --card-edge: #20392f;
+  --card-focus: #1b332b;
+  --font-display: inherit;
+  --r-icon: 56px;
+  --r-poster: 30px;
+  --lift: 1.06;
+  --ring-w: 4px;
+  --stage: linear-gradient(165deg, #183229 0%, #0a1411 62%);
+  font-family: "Manrope", "SamsungOneUI", "Helvetica Neue", Arial, sans-serif;
+}
+
+body[data-look]:not([data-look="classic"]) button {
+  font-family: inherit;
+}
+
+body[data-look]:not([data-look="classic"]) #stage {
+  background: var(--stage);
+}
+
+body[data-look]:not([data-look="classic"]) .clock,
+body[data-look]:not([data-look="classic"]) .who-title,
+body[data-look]:not([data-look="classic"]) .greeting {
+  font-family: var(--font-display);
+}
+
+body[data-look]:not([data-look="classic"]) .apps .app-icon,
+body[data-look]:not([data-look="classic"]) #home.has-rows .app-icon {
+  border-radius: var(--r-icon);
+}
+
+body[data-look]:not([data-look="classic"]) .app-icon,
+body[data-look]:not([data-look="classic"]) .row-card .poster {
+  outline-width: var(--ring-w);
+}
+
+body[data-look]:not([data-look="classic"]) .row-card .poster {
+  border-radius: var(--r-poster);
+}
+
+body[data-look]:not([data-look="classic"]) .app.focused .app-icon,
+body[data-look]:not([data-look="classic"]) .row-card.focused .poster {
+  transform: scale(var(--lift));
+}
+
+body[data-look="glass"] .app.focused .app-icon,
+body[data-look="glass"] .row-card.focused .poster {
+  box-shadow: 0 26px 50px rgba(0, 0, 0, 0.55);
+}
+
+body[data-look="glass"] .shelf h3,
+body[data-look="dusk"] .shelf h3 {
+  color: var(--text);
+  opacity: 0.84;
+}
+
+body[data-look="cinema"] .clock {
+  font-weight: 300;
+  letter-spacing: -3px;
+}
+
+body[data-look="cinema"] .greeting {
+  font-weight: 500;
+  color: var(--text);
+}
+
+body[data-look="cinema"] .shelf h3 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+body[data-look="studio"] .clock {
+  font-weight: 500;
+  letter-spacing: -4px;
+}
+
+body[data-look="studio"] .shelf h3 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+body[data-look="studio"] .shelf h3::before {
+  content: "";
+  width: 28px;
+  height: 8px;
+  background: var(--accent);
+}
+
+body[data-look="dusk"] .greeting {
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* the look button and sheet */
+
+.look-button {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  outline: 4px solid transparent;
+  outline-offset: 4px;
+}
+
+.look-button svg {
+  width: 34px;
+  height: 34px;
+  fill: currentColor;
+}
+
+.look-button.focused {
+  outline-color: var(--ring);
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.5);
+  animation: arrive 150ms ease-out;
+}
+
+.sheet {
+  position: absolute;
+  top: 150px;
+  right: 120px;
+  width: 640px;
+  padding: 22px;
+  border-radius: 30px;
+  background: var(--card-focus);
+  border: 1px solid var(--card-edge);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  transform-origin: right top;
+  animation: sheet-in 170ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.sheet-title {
+  padding: 12px 20px 18px;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.look-option {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  width: 100%;
+  min-height: 92px;
+  padding: 0 22px;
+  border-radius: 20px;
+  text-align: left;
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.look-option + .look-option {
+  margin-top: 6px;
+}
+
+.look-swatch {
+  flex: none;
+  display: flex;
+  width: 92px;
+  height: 52px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+}
+
+.look-swatch i {
+  flex: 1;
+}
+
+.look-name {
+  flex: 1;
+}
+
+.look-note {
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.look-option.focused {
+  background: var(--text);
+  color: var(--bg0);
+}
+
+.look-option.focused .look-note {
+  color: var(--bg0);
+}
+
+.look-option.chosen .look-name::after {
+  content: "  ✓";
+}

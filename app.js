@@ -124,6 +124,8 @@ function storage(key, value) {
 // MARK: focus and remote navigation
 
 function focusables() {
+  // an open sheet keeps focus inside it
+  if (state.sheet) return [...state.sheet.querySelectorAll('.focusable')];
   const screen = document.querySelector('.screen:not([hidden])');
   return [...screen.querySelectorAll('.focusable')];
 }
@@ -133,6 +135,7 @@ function setFocus(el) {
   state.focus?.classList.remove('focused');
   state.focus = el;
   el.classList.add('focused');
+  if (el.dataset.look) applyLook(el.dataset.look);
   follow(el);
 }
 
@@ -177,7 +180,8 @@ addEventListener('keydown', (e) => {
   } else if (e.keyCode === 10009 || e.keyCode === 27) {
     // tv back button: home goes up to who's watching; there, twice in a row leaves hush home
     e.preventDefault();
-    if (!document.getElementById('home').hidden && state.focus?.closest('.rows')) setFocus(document.querySelector('.app'));
+    if (state.sheet) closeLooks(false);
+    else if (!document.getElementById('home').hidden && state.focus?.closest('.rows')) setFocus(document.querySelector('.app'));
     else if (!document.getElementById('home').hidden) showWho();
     else askExit();
   }
@@ -191,9 +195,11 @@ addEventListener('mousemove', (e) => {
 // MARK: who's watching
 
 function showWho() {
+  if (state.sheet) closeLooks(false);
   document.getElementById('home').hidden = true;
   document.getElementById('who').hidden = false;
   const last = storage('hush.profile') || 'p1';
+  applyLook(lookOf(last));
   setFocus(document.querySelector(`.person[data-profile="${last}"]`));
   startCountdown(last);
 }
@@ -224,6 +230,7 @@ function choose(key) {
   state.profile = key;
   storage('hush.profile', key);
   document.body.dataset.theme = profile.theme;
+  applyLook(lookOf(key));
   document.getElementById('me-name').textContent = nameOf(key);
   paintAvatar(document.getElementById('me-avatar'), key);
   document.getElementById('who').hidden = true;
@@ -246,6 +253,75 @@ document.querySelectorAll('.person[data-profile]').forEach((el) => {
   });
 });
 document.getElementById('me').addEventListener('click', showWho);
+document.getElementById('look').addEventListener('click', openLooks);
+
+// MARK: looks: five, each a palette, a type pairing, a card shape and a focus. classic is the look hush
+// home always had. one per person, kept on the tv; the pages hush serves get it with ?look=
+
+const LOOKS = [
+  { id: 'classic', name: 'Classic', note: 'Today’s look', swatch: ['#1c2027', '#3a3f48', '#f2f3f5', '#d6d9df'] },
+  { id: 'glass', name: 'Glass', note: 'Frosted, soft light', swatch: ['#1a2638', '#2b3a50', '#f4f7fb', '#ffffff'] },
+  { id: 'cinema', name: 'Cinema', note: 'Serif, gold', swatch: ['#17130e', '#2b241b', '#f2ead9', '#e2a64e'] },
+  { id: 'studio', name: 'Studio', note: 'Flat, square, orange', swatch: ['#0e0f11', '#2a2b2f', '#f5f5f1', '#ff5b29'] },
+  { id: 'dusk', name: 'Dusk', note: 'Forest, cream, peach', swatch: ['#183229', '#20392f', '#f3eee2', '#f1b48b'] },
+];
+
+function lookOf(key) {
+  const saved = storage(`hush.look.${key}`);
+  return LOOKS.some((l) => l.id === saved) ? saved : 'classic';
+}
+
+// fonts come from the mac the first time a look needs them; the system font until then
+let fontsAdded = false;
+function applyLook(id) {
+  document.body.dataset.look = id;
+  if (id === 'classic' || fontsAdded) return;
+  fontsAdded = true;
+  const style = document.createElement('style');
+  style.textContent = [['Fraunces', 'fraunces', '300 700'], ['Space Grotesk', 'space-grotesk', '400 700'], ['Manrope', 'manrope', '400 800']]
+    .map(([family, file, weight]) => `@font-face{font-family:"${family}";src:url("${HUSH}/common/font-${file}.woff2") format("woff2");font-weight:${weight};font-display:swap}`)
+    .join('');
+  document.head.appendChild(style);
+}
+
+// the sheet: moving over a look shows it at once, ok keeps it, back puts the old one back
+function openLooks() {
+  if (state.sheet) return;
+  const before = lookOf(state.profile);
+  const scrim = document.createElement('div');
+  scrim.className = 'sheet-scrim';
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  sheet.innerHTML = '<div class="sheet-title">Look</div>';
+  for (const look of LOOKS) {
+    const el = document.createElement('button');
+    el.className = `look-option focusable${look.id === before ? ' chosen' : ''}`;
+    el.dataset.look = look.id;
+    el.innerHTML = `<span class="look-swatch">${look.swatch.map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="look-name"></span><span class="look-note"></span>`;
+    el.querySelector('.look-name').textContent = look.name;
+    el.querySelector('.look-note').textContent = look.note;
+    el.addEventListener('click', () => {
+      storage(`hush.look.${state.profile}`, look.id);
+      report(`look ${state.profile} ${look.id}`);
+      closeLooks(true);
+      toast(`Look: ${look.name}`);
+    });
+    sheet.appendChild(el);
+  }
+  scrim.appendChild(sheet);
+  document.getElementById('stage').appendChild(scrim);
+  state.sheet = sheet;
+  state.sheetBefore = before;
+  setFocus(sheet.querySelector('.chosen') || sheet.querySelector('.look-option'));
+}
+
+function closeLooks(keep) {
+  if (!state.sheet) return;
+  if (!keep) applyLook(state.sheetBefore);
+  state.sheet.parentElement.remove();
+  state.sheet = null;
+  setFocus(document.getElementById('look'));
+}
 
 // the ps5 sits next to the people, so the tv goes to it in one press without picking a profile
 (function addWhoPS5() {
@@ -342,7 +418,7 @@ function tileButton(tile) {
 function openTile(tile) {
   if (!state.mac) return toast(`The Mac is offline, so ${tile.name} can’t open`);
   const back = `${location.href.split('#')[0]}#return=${state.profile}&tile=${encodeURIComponent(tile.key)}`;
-  const query = new URLSearchParams({ profile: state.profile, theme: PROFILES[state.profile].theme, back });
+  const query = new URLSearchParams({ profile: state.profile, theme: PROFILES[state.profile].theme, look: lookOf(state.profile), back });
   report(`tile ${tile.key}`);
   location.href = `${HUSH}${tile.path}?${query}`;
 }
@@ -487,7 +563,7 @@ function openCard(row, item) {
   if (!state.mac) return toast(`The Mac is offline, so ${item.title} can’t open`);
   if (typeof item.path !== 'string' || !item.path.startsWith('/')) return;
   const back = `${location.href.split('#')[0]}#return=${state.profile}&row=${encodeURIComponent(row.id)}&key=${encodeURIComponent(item.key)}`;
-  const query = new URLSearchParams({ profile: state.profile, theme: PROFILES[state.profile].theme, back });
+  const query = new URLSearchParams({ profile: state.profile, theme: PROFILES[state.profile].theme, look: lookOf(state.profile), back });
   report(`card ${row.id} ${item.key}`);
   location.href = `${HUSH}${item.path}${item.path.includes('?') ? '&' : '?'}${query}`;
 }
@@ -556,7 +632,10 @@ function follow(el) {
   const shelves = [...document.querySelectorAll('#rows .shelf')];
   const first = shelves.indexOf(shelf) === 0;
   const top = offsetIn(shelf, track);
-  const y = first ? Math.max(0, top + shelf.offsetHeight - 1080 + 96) : Math.max(0, top - 96);
+  // the first row keeps the apps above it when it fits whole inside the 5% margins, sliding up at most by the
+  // top margin; when it doesn't, it goes to the top like the others, never a half-cut clock
+  const need = top + shelf.offsetHeight + 54 - 1080;
+  const y = first && need <= 54 ? Math.max(0, need) : Math.max(0, top - 96);
   state.y = Math.min(y, Math.max(0, track.scrollHeight - 1080 + 72));
   track.style.transform = state.y ? `translateY(${-state.y}px)` : '';
   lazyPosters();
